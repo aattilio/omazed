@@ -1,0 +1,33 @@
+name: Test
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check shell syntax
+        run: bash -n omazed omazed-generator.sh omazed-font.sh install.sh uninstall.sh
+      - name: Check theme and font sync
+        shell: bash
+        run: |
+          export HOME="$RUNNER_TEMP/omazed-home"
+          export XDG_STATE_HOME="$HOME/.local/state"
+          mkdir -p "$XDG_STATE_HOME/omarchy/current/theme" "$HOME/.config/zed"
+          printf 'tokyo-night\n' > "$XDG_STATE_HOME/omarchy/current/theme.name"
+          printf 'background = "#1a1b26"\nforeground = "#c0caf5"\naccent = "#7aa2f7"\n' > "$XDG_STATE_HOME/omarchy/current/theme/colors.toml"
+          printf 'JetBrainsMono Nerd Font\n' > "$XDG_STATE_HOME/omarchy/current/font.txt"
+          bash ./omazed sync
+          jq empty "$HOME/.config/zed/themes/omazed.json"
+          ! grep -q '{{' "$HOME/.config/zed/themes/omazed.json"
+          printf '// Zed settings\n{\n  "theme": "Omazed",\n  "url": "https://example.com",\n}\n' > "$HOME/.config/zed/settings.json"
+          bash ./omazed-font.sh "JetBrainsMono Nerd Font"
+          jq -e '.theme == "Omazed" and .url == "https://example.com" and .buffer_font_family == "JetBrainsMono Nerd Font"' "$HOME/.config/zed/settings.json"
